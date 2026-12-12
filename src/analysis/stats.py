@@ -124,6 +124,7 @@ def compute_hiring_outlook(
     recent_7d_share: float,
     top2_employer_share: float,
     disclosure_share_pct: float,
+    disclosed_count: int,
 ) -> tuple[Literal["Favourable", "Competitive", "Hard to fill"], str]:
     """Transparent rule-based outlook from demand volume, recency, concentration, and pay disclosure."""
     if relevant_count < 10:
@@ -153,12 +154,30 @@ def compute_hiring_outlook(
             ),
         )
 
-    if disclosure_share_pct >= 30.0 or relevant_count < 50:
+    if disclosure_share_pct >= 30.0 and disclosed_count >= MIN_DISCLOSED_SALARIES:
         return (
             "Favourable",
             (
-                f"Measured posting volume ({relevant_count} postings) with "
+                f"Manageable posting volume ({relevant_count} postings) with "
                 f"{disclosure_share_pct:.1f}% pay transparency gives clear benchmarking."
+            ),
+        )
+
+    if relevant_count < 50:
+        if recent_7d_share >= 0.35 and disclosed_count < MIN_DISCLOSED_SALARIES:
+            return (
+                "Competitive",
+                (
+                    f"Moderate demand ({relevant_count} postings) with {recent_7d_share * 100:.1f}% "
+                    f"posted in the last 7 days and limited pay disclosure ({disclosure_share_pct:.1f}%) "
+                    "means ad clarity and speed matter."
+                ),
+            )
+        return (
+            "Favourable",
+            (
+                f"Measured posting volume ({relevant_count} postings) indicates manageable competition, "
+                f"though {disclosure_share_pct:.1f}% pay disclosure requires salary validation."
             ),
         )
 
@@ -414,6 +433,7 @@ def analyze_market_stats(
         recent_7d_share=recent_7d_share,
         top2_employer_share=top2_employer_share,
         disclosure_share_pct=disclosure_share_pct,
+        disclosed_count=disclosed_count,
     )
 
     return {

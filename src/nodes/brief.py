@@ -36,7 +36,8 @@ STRICT GROUNDING RULES:
 2. Do NOT invent salary bands, posting counts, percentages, or candidate-supply claims.
 3. Keep `summary` to 2-3 clear sentences.
 4. Return one entry in `insight_findings` for each insight key provided (`demand`, `employers`, `compensation`, `skills`).
-5. Mention Adzuna as the data source and reflect any pay-data limitations honestly.
+5. Write natural client-facing English — do NOT copy raw JSON field names like `disclosure_share_pct`, `top2_share_pct`, or `disclosed_count` verbatim; instead say "pay disclosure rate", "top 2 employers hold ...", or "disclosed salaries".
+6. Mention Adzuna as the data source and reflect any pay-data limitations honestly.
 """
 
 _NUMBER_RE = re.compile(r"(?<![A-Za-z])\d[\d,]*(?:\.\d+)?(?![A-Za-z])")
