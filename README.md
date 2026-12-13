@@ -59,7 +59,7 @@ Configured centrally in [`src/config.py`](src/config.py) and computed in [`src/a
 ## Compensation & Data Quality Rules
 - **Excludes `salary_is_predicted`:** Adzuna-estimated salaries are excluded from both pay statistics and disclosure share.
 - **Minimum 5 disclosed postings:** If `< 5` verified salaries remain, the brief reports `"Insufficient pay data"` and never invents a band.
-- **Single currency & single period:** Mixed currencies are never converted without a rate; hourly/monthly/unclear pay periods are skipped and logged in `run_notes.skipped_salary_notes`.
+- **Single currency & single period:** Mixed currencies are never converted without a rate; the engine selects the single dominant clear pay period (`annual`, `hourly`, `monthly`, or `daily`) for that role and skips/logs any other or unclear periods in `run_notes.skipped_salary_notes`.
 - **Snippet caveat:** Adzuna returns truncated description snippets, so skill counts (`"seen in x of n snippets"`) undercount full job descriptions.
 
 ---
@@ -105,7 +105,7 @@ python cli.py --role "Engineer" --location "Texas" --output-dir samples --file-s
 
 ### 4. Run the Streamlit Web UI
 ```bash
-streamlit run app.py
+python -m streamlit run app.py
 ```
 
 ### 5. Run the Offline Test Suite (0 API calls)
@@ -116,7 +116,8 @@ pytest -v
 ---
 
 ## Repository Structure
-- `app.py` — Streamlit web UI (`st.cache_resource` preserves checkpointed pause/resume and `InMemoryStore`)
+- `app.py` — Calm B2B Streamlit web UI (`st.cache_resource` preserves checkpointed pause/resume, streams real graph progress, renders expandable source links & horizontal skills chart)
+- `.streamlit/` — Light theme (`config.toml`) and minimal stylesheet (`styles.css`)
 - `cli.py` — CLI entry point (supports `--user-id`, `--review-plan`, `--output-dir`, `--file-stem`)
 - `src/config.py` — Thresholds, loop caps, country-code map, rate-limited Gemini factory
 - `src/state.py` — Typed `ScoutState` and `BatchInputState`
@@ -127,7 +128,7 @@ pytest -v
 - `src/analysis/` — Pure-Python skill synonym merging (`skills.py`) and stats/confidence/outlook (`stats.py`)
 - `src/nodes/` — Graph nodes (`intake.py`, `clarify.py`, `plan.py`, `plan_review.py`, `fetch.py`, `analyze.py`, `stats.py`, `broaden.py`, `brief.py`)
 - `src/render.py` — JSON and Markdown brief exporters
-- `tests/` — 17 offline unit, `httpx.MockTransport`, and end-to-end graph tests
+- `tests/` — 18 offline unit, `httpx.MockTransport`, and end-to-end graph tests
 - `samples/` — Saved real runs (`data-analyst-bangalore` and `engineer-texas`)
 
 ---
