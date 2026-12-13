@@ -94,6 +94,13 @@ python cli.py --role "Data Analyst" --location "Bangalore"
 
 # Ambiguous request (triggers HITL pause/resume)
 python cli.py --role "Engineer" --location "Texas"
+
+# Optional: enable search-plan review pause & cross-run Store profile memory
+python cli.py --role "Data Analyst" --location "Bangalore" --currency INR --user-id csm-1 --review-plan
+
+# Save outputs directly to samples/
+python cli.py --role "Data Analyst" --location "Bangalore" --output-dir samples --file-stem data-analyst-bangalore
+python cli.py --role "Engineer" --location "Texas" --output-dir samples --file-stem engineer-texas
 ```
 
 ### 4. Run the Streamlit Web UI
@@ -109,17 +116,18 @@ pytest -v
 ---
 
 ## Repository Structure
-- `app.py` — Streamlit web UI (`st.cache_resource` preserves checkpointed pause/resume)
-- `cli.py` — CLI entry point
+- `app.py` — Streamlit web UI (`st.cache_resource` preserves checkpointed pause/resume and `InMemoryStore`)
+- `cli.py` — CLI entry point (supports `--user-id`, `--review-plan`, `--output-dir`, `--file-stem`)
 - `src/config.py` — Thresholds, loop caps, country-code map, rate-limited Gemini factory
 - `src/state.py` — Typed `ScoutState` and `BatchInputState`
 - `src/schemas.py` — Pydantic models (`IntakeAssessment`, `SearchPlan`, `BatchAnalysisResult`, `MarketBrief`)
-- `src/graph.py` — `StateGraph` wiring, conditional edges, `Send` fan-out, and `InMemorySaver`
+- `src/memory.py` — LangGraph `InMemoryStore` cross-run preference memory (mirrored to `.cache/user_preferences.json`)
+- `src/graph.py` — `StateGraph` wiring, conditional edges, `Send` fan-out, `InMemorySaver`, and `InMemoryStore`
 - `src/tools/adzuna.py` — Resilient Adzuna HTTP client (cache, timeout, backoff) + `@tool`
 - `src/analysis/` — Pure-Python skill synonym merging (`skills.py`) and stats/confidence/outlook (`stats.py`)
-- `src/nodes/` — Graph nodes (`intake.py`, `clarify.py`, `plan.py`, `fetch.py`, `analyze.py`, `stats.py`, `broaden.py`, `brief.py`)
+- `src/nodes/` — Graph nodes (`intake.py`, `clarify.py`, `plan.py`, `plan_review.py`, `fetch.py`, `analyze.py`, `stats.py`, `broaden.py`, `brief.py`)
 - `src/render.py` — JSON and Markdown brief exporters
-- `tests/` — Offline unit, `httpx.MockTransport`, and end-to-end graph tests
+- `tests/` — 17 offline unit, `httpx.MockTransport`, and end-to-end graph tests
 - `samples/` — Saved real runs (`data-analyst-bangalore` and `engineer-texas`)
 
 ---
