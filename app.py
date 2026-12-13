@@ -45,6 +45,7 @@ def _init_session_state() -> None:
         "brief_date": None,
         "progress_steps": [],
         "last_request": None,
+        "last_resume_answer": None,
         "run_error": None,
         "form_role": "",
         "form_location": "",
@@ -64,6 +65,7 @@ def _reset_session() -> None:
     st.session_state.brief_date = None
     st.session_state.progress_steps = []
     st.session_state.last_request = None
+    st.session_state.last_resume_answer = None
     st.session_state.run_error = None
     st.session_state.form_role = ""
     st.session_state.form_location = ""
@@ -228,6 +230,7 @@ def _resume_run(answer: Any) -> None:
         return
 
     st.session_state.run_error = None
+    st.session_state.last_resume_answer = answer
     config = {
         "configurable": {"thread_id": thread_id, "user_id": "default"},
         "max_concurrency": MAX_CONCURRENCY,
@@ -602,7 +605,7 @@ def main() -> None:
     _inject_css()
 
     # Header bar with "New search" button
-    head_left, head_right = st.columns([4, 1])
+    head_left, head_right = st.columns([4, 1], vertical_alignment="center")
     with head_left:
         st.title("Talent Market Scout")
         st.markdown(
@@ -610,7 +613,6 @@ def main() -> None:
             unsafe_allow_html=True,
         )
     with head_right:
-        st.write("")
         if st.button("New search", use_container_width=True):
             _reset_session()
             st.rerun()
@@ -621,15 +623,20 @@ def main() -> None:
     if st.session_state.run_error:
         with st.container(border=True):
             st.error(st.session_state.run_error)
-            if st.session_state.last_request and st.button("Try again", type="primary"):
-                req = st.session_state.last_request
-                _start_run(
-                    req["role"],
-                    req["location"],
-                    req["seniority"],
-                    req["work_mode"],
-                    req["currency"],
-                )
+            if (st.session_state.last_request or st.session_state.last_resume_answer) and st.button(
+                "Try again", type="primary"
+            ):
+                if st.session_state.pending_interrupt is not None and st.session_state.last_resume_answer is not None:
+                    _resume_run(st.session_state.last_resume_answer)
+                elif st.session_state.last_request:
+                    req = st.session_state.last_request
+                    _start_run(
+                        req["role"],
+                        req["location"],
+                        req["seniority"],
+                        req["work_mode"],
+                        req["currency"],
+                    )
                 st.rerun()
 
     if st.session_state.pending_interrupt is not None:
