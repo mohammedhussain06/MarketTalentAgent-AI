@@ -6,8 +6,11 @@ import json
 from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.runnables import RunnableConfig
+from langgraph.config import get_store
 
 from src.config import MAX_CLARIFY_ROUNDS, get_llm, infer_country_code
+from src.memory import get_user_preferences, save_user_preferences
 from src.schemas import IntakeAssessment
 from src.state import ScoutState
 
@@ -42,11 +45,17 @@ def _invoke_structured_intake(messages: list[Any]) -> IntakeAssessment:
     raise RuntimeError(f"Intake structured output failed: {last_exc}")
 
 
-def intake_and_assess(state: ScoutState) -> dict[str, Any]:
+def intake_and_assess(state: ScoutState, config: RunnableConfig) -> dict[str, Any]:
     """Normalize the hiring request, assess ambiguity, and draft clarifying questions if needed."""
     clarify_count = state.get("clarify_count", 0)
     can_ask_more = clarify_count < MAX_CLARIFY_ROUNDS
     qa_history = state.get("clarifications_qa") or []
+    user_id = state.get("user_id") or (config.get("configurable") or {}).get("user_id") or "default"
+
+    try:
+        store = get_store()
+    except RuntimeError:
+        store = None
 
     payload = {
         "raw_request": state.get("raw_request", ""),
@@ -113,12 +122,41 @@ def intake_and_assess(state: ScoutState) -> dict[str, Any]:
             f"role='{normalized_role}' and location='{normalized_location}'."
         )
 
+    resolved_seniority = assessment.inferred_seniority or state.get("seniority")
+    resolved_work_mode = assessment.inferred_work_mode or state.get("work_mode")
+    resolved_currency = state.get("currency")
+
+    # Apply or persist cross-run user preferences via LangGraph Store
+    saved_prefs = get_user_preferences(store, user_id)
+    if not resolved_currency:
+        saved_curr = (saved_prefs.get("currency_by_country") or {}).get(country_code.lower())
+        if saved_curr:
+            resolved_currency = saved_curr
+            assumptions.append(
+                f"Applied saved currency preference '{saved_curr}' for '{country_code}' from LangGraph Store."
+            )
+    if not resolved_work_mode and saved_prefs.get("work_mode"):
+        resolved_work_mode = saved_prefs["work_mode"]
+        assumptions.append(
+            f"Applied saved work-mode preference '{resolved_work_mode}' from LangGraph Store."
+        )
+
+    save_user_preferences(
+        store=store,
+        user_id=user_id,
+        country_code=country_code,
+        currency=state.get("currency"),
+        work_mode=state.get("work_mode"),
+        persist_disk=bool((config.get("configurable") or {}).get("persist_store", True)),
+    )
+
     return {
         "role": normalized_role,
         "location": normalized_location,
         "country_code": country_code,
-        "seniority": assessment.inferred_seniority or state.get("seniority"),
-        "work_mode": assessment.inferred_work_mode or state.get("work_mode"),
+        "seniority": resolved_seniority,
+        "work_mode": resolved_work_mode,
+        "currency": resolved_currency,
         "needs_clarification": needs_clarification,
         "clarify_questions": questions if needs_clarification else [],
         "assumptions": assumptions,

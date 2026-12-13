@@ -10,6 +10,7 @@ from typing import Any, Callable, Optional
 import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 
+import src.memory as memory_mod
 import src.render as render_mod
 from src.config import set_llm_override
 from src.schemas import (
@@ -27,6 +28,7 @@ from src.tools.adzuna import AdzunaClient, _POSTING_BUFFER, _build_cache_key, se
 def isolate_runtime(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Isolate output directories, caches, and overrides for every test."""
     monkeypatch.setattr(render_mod, "OUTPUT_DIR", tmp_path / "outputs")
+    monkeypatch.setattr(memory_mod, "PREFS_CACHE_PATH", tmp_path / "user_preferences.json")
     _POSTING_BUFFER.clear()
     set_llm_override(None)
     set_adzuna_client(None)

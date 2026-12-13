@@ -9,6 +9,8 @@ from typing_extensions import TypedDict
 
 class ScoutState(TypedDict):
     raw_request: str                                                    # Original hiring request string from the user
+    user_id: str                                                        # User profile ID scoping cross-run preferences in LangGraph Store
+    review_plan: bool                                                   # Opt-in flag to pause for human approval of the search plan
     role: str                                                           # Normalized target job title or role focus
     location: str                                                       # Normalized target city, state, or country
     country_code: str                                                   # Two-letter Adzuna country code inferred from location

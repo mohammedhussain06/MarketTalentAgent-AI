@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -307,8 +308,17 @@ def write_brief(state: ScoutState, config: RunnableConfig) -> dict[str, Any]:
         run_notes=run_notes,
     )
 
-    thread_id = (config.get("configurable") or {}).get("thread_id", "run")
-    output_paths = save_brief_outputs(brief, thread_id=thread_id)
+    cfg = config.get("configurable") or {}
+    thread_id = cfg.get("thread_id", "run")
+    raw_out_dir = cfg.get("output_dir")
+    out_dir = Path(raw_out_dir) if raw_out_dir else None
+    file_stem = cfg.get("file_stem")
+    output_paths = save_brief_outputs(
+        brief,
+        thread_id=thread_id,
+        output_dir=out_dir,
+        file_stem=file_stem,
+    )
 
     return {
         "brief": brief.model_dump(),

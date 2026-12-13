@@ -6,11 +6,11 @@ import json
 from pathlib import Path
 from typing import Any
 
+from langgraph.store.memory import InMemoryStore
 from langgraph.types import Command
 
-from cli import build_initial_state
 from src.config import MAX_CONCURRENCY, set_llm_override
-from src.graph import build_graph
+from src.graph import build_graph, build_initial_state
 from src.schemas import (
     BatchAnalysisResult,
     BriefProse,
@@ -294,3 +294,91 @@ def test_e2e_ungrounded_number_triggers_retry_and_succeeds():
     brief = MarketBrief.model_validate(result["brief"])
     assert "987654" not in brief.summary
     assert "16" in brief.summary
+
+
+def test_e2e_langgraph_store_remembers_preferences_across_runs():
+    set_adzuna_client(
+        FakeAdzunaClient(
+            lambda what, where, cc, days, page: {
+                "total_available": 16,
+                "postings": [
+                    make_posting(f"s-{i}", company=f"StoreCo {i}", location="Mumbai", currency="INR", country_code="in")
+                    for i in range(16)
+                ],
+            }
+        )
+    )
+    set_llm_override(FakeLLM())
+
+    store = InMemoryStore()
+    graph = build_graph(store=store)
+
+    # Run 1: user sets explicit INR currency & remote mode
+    cfg1 = {
+        "configurable": {"thread_id": "t-store-1", "user_id": "csm-alice", "persist_store": False},
+        "max_concurrency": MAX_CONCURRENCY,
+    }
+    graph.invoke(
+        build_initial_state(
+            "Data Analyst",
+            "Bangalore",
+            work_mode="remote",
+            currency="INR",
+            user_id="csm-alice",
+        ),
+        config=cfg1,
+    )
+
+    # Run 2: brand new thread_id, omits currency and work_mode -> loaded from Store
+    cfg2 = {
+        "configurable": {"thread_id": "t-store-2", "user_id": "csm-alice", "persist_store": False},
+        "max_concurrency": MAX_CONCURRENCY,
+    }
+    res2 = graph.invoke(
+        build_initial_state("Data Analyst", "Mumbai", user_id="csm-alice"),
+        config=cfg2,
+    )
+
+    brief2 = MarketBrief.model_validate(res2["brief"])
+    assert res2["currency"] == "INR"
+    assert res2["work_mode"] == "remote"
+    assert any("LangGraph Store" in note for note in brief2.run_notes.assumptions)
+
+
+def test_e2e_optional_plan_review_pause_and_edit():
+    seen_queries: list[str] = []
+
+    def responder(what: str, where: str, cc: str, days: int, page: int) -> dict[str, Any]:
+        seen_queries.append(what)
+        return {
+            "total_available": 16,
+            "postings": [
+                make_posting(f"pr-{i}", company=f"PlanCo {i}", location="Bangalore")
+                for i in range(16)
+            ],
+        }
+
+    set_adzuna_client(FakeAdzunaClient(responder))
+    set_llm_override(FakeLLM())
+
+    graph = build_graph(store=InMemoryStore())
+    config = {
+        "configurable": {"thread_id": "t-plan-review", "persist_store": False},
+        "max_concurrency": MAX_CONCURRENCY,
+    }
+
+    paused = graph.invoke(
+        build_initial_state("Data Analyst", "Bangalore", review_plan=True),
+        config=config,
+    )
+    assert "__interrupt__" in paused
+    assert paused["__interrupt__"][0].value["type"] == "plan_review"
+
+    resumed = graph.invoke(
+        Command(resume={"title_variants": ["Analytics Engineer"], "max_days_old": 45}),
+        config=config,
+    )
+    assert "__interrupt__" not in resumed
+    assert seen_queries == ["Analytics Engineer"]
+    brief = MarketBrief.model_validate(resumed["brief"])
+    assert any("edited search plan" in note.lower() for note in brief.run_notes.assumptions)

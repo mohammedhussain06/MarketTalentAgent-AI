@@ -21,6 +21,7 @@ def clarify_human(state: ScoutState) -> dict[str, Any]:
 
     answer = interrupt(
         {
+            "type": "clarify",
             "round": current_round,
             "questions": questions,
             "prompt": "Please answer the clarifying question(s) above (or type 'skip' to use defaults):",

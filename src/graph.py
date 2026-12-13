@@ -15,6 +15,7 @@ from src.config import (
     MAX_TOOL_LOOPS,
     MIN_POSTINGS_THRESHOLD,
 )
+from src.memory import create_preference_store
 from src.nodes.analyze import analyze_batch
 from src.nodes.brief import write_brief
 from src.nodes.broaden import broaden_search
@@ -22,6 +23,7 @@ from src.nodes.clarify import clarify_human
 from src.nodes.fetch import dedupe_postings, fetch_agent, fetch_tools
 from src.nodes.intake import intake_and_assess
 from src.nodes.plan import plan_search
+from src.nodes.plan_review import review_search_plan
 from src.nodes.stats import compute_stats
 from src.state import ScoutState
 
@@ -31,6 +33,13 @@ def route_after_intake(state: ScoutState) -> Literal["clarify_human", "plan_sear
     if state.get("needs_clarification") and state.get("clarify_count", 0) < MAX_CLARIFY_ROUNDS:
         return "clarify_human"
     return "plan_search"
+
+
+def route_after_plan(state: ScoutState) -> Literal["review_search_plan", "fetch_agent"]:
+    """Pause for optional human approval/editing of the initial SearchPlan if enabled."""
+    if state.get("review_plan") and state.get("broaden_count", 0) == 0:
+        return "review_search_plan"
+    return "fetch_agent"
 
 
 def route_fetch_tools(state: ScoutState) -> Literal["fetch_tools", "dedupe_postings"]:
@@ -80,13 +89,75 @@ def route_after_stats(state: ScoutState) -> Literal["broaden_search", "write_bri
     return "write_brief"
 
 
-def build_graph(checkpointer: Optional[Any] = None):
+def build_initial_state(
+    role: str,
+    location: str,
+    seniority: Optional[str] = None,
+    work_mode: Optional[str] = None,
+    currency: Optional[str] = None,
+    user_id: str = "default",
+    review_plan: bool = False,
+) -> ScoutState:
+    """Create a complete initial ScoutState dictionary."""
+    raw_parts = [role.strip(), location.strip()]
+    if seniority:
+        raw_parts.append(f"seniority={seniority}")
+    if work_mode:
+        raw_parts.append(f"work_mode={work_mode}")
+    if currency:
+        raw_parts.append(f"currency={currency}")
+
+    return {
+        "raw_request": ", ".join(p for p in raw_parts if p),
+        "user_id": (user_id or "default").strip() or "default",
+        "review_plan": bool(review_plan),
+        "role": role.strip(),
+        "location": location.strip(),
+        "country_code": "us",
+        "seniority": seniority,
+        "work_mode": work_mode,
+        "currency": currency,
+        "needs_clarification": False,
+        "clarify_questions": [],
+        "clarify_count": 0,
+        "clarifications_qa": [],
+        "assumptions": [],
+        "search_plan": None,
+        "broaden_count": 0,
+        "tool_loop_count": 0,
+        "fetch_messages": [],
+        "raw_postings": [],
+        "batch_results": [],
+        "analyzed_ids": [],
+        "computed_stats": None,
+        "brief": None,
+        "output_paths": None,
+        "errors": [],
+    }
+
+
+def extract_interrupt_payload(graph: Any, config: dict[str, Any], result: dict[str, Any]) -> Any:
+    """Read pending interrupt payload from invocation result or checkpoint state."""
+    interrupts = result.get("__interrupt__")
+    if interrupts:
+        first = interrupts[0]
+        return getattr(first, "value", first)
+
+    snapshot = graph.get_state(config)
+    if getattr(snapshot, "interrupts", None):
+        first = snapshot.interrupts[0]
+        return getattr(first, "value", first)
+    return None
+
+
+def build_graph(checkpointer: Optional[Any] = None, store: Optional[Any] = None):
     """Build and compile the Talent Market Scout StateGraph."""
     builder = StateGraph(ScoutState)
 
     builder.add_node("intake_and_assess", intake_and_assess)
     builder.add_node("clarify_human", clarify_human)
     builder.add_node("plan_search", plan_search)
+    builder.add_node("review_search_plan", review_search_plan)
     builder.add_node("fetch_agent", fetch_agent)
     builder.add_node("fetch_tools", fetch_tools)
     builder.add_node("dedupe_postings", dedupe_postings)
@@ -102,7 +173,12 @@ def build_graph(checkpointer: Optional[Any] = None):
         {"clarify_human": "clarify_human", "plan_search": "plan_search"},
     )
     builder.add_edge("clarify_human", "intake_and_assess")
-    builder.add_edge("plan_search", "fetch_agent")
+    builder.add_conditional_edges(
+        "plan_search",
+        route_after_plan,
+        {"review_search_plan": "review_search_plan", "fetch_agent": "fetch_agent"},
+    )
+    builder.add_edge("review_search_plan", "fetch_agent")
     builder.add_conditional_edges(
         "fetch_agent",
         route_fetch_tools,
@@ -119,4 +195,7 @@ def build_graph(checkpointer: Optional[Any] = None):
     builder.add_edge("broaden_search", "plan_search")
     builder.add_edge("write_brief", END)
 
-    return builder.compile(checkpointer=checkpointer or InMemorySaver())
+    return builder.compile(
+        checkpointer=checkpointer or InMemorySaver(),
+        store=store or create_preference_store(),
+    )

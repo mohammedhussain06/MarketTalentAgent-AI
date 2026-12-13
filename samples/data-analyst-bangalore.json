@@ -1,0 +1,368 @@
+{
+  "role": "Data Analyst",
+  "location": "Bangalore",
+  "country_code": "in",
+  "data_source": "Adzuna Jobs API",
+  "summary": "According to Adzuna Jobs API data for Bangalore, there are 66 relevant postings for Data Analyst roles. With 22 of those postings added in the last 7 days, hiring demand remains active.",
+  "insights": [
+    {
+      "key": "demand",
+      "title": "Hiring Demand & Recency",
+      "finding": "Out of 66 total relevant postings, 22 were posted in the last 7 days, 43 in the last 14 days, and 66 in the last 30 days, representing a recent 7-day share of 33.3 percent.",
+      "confidence": "High",
+      "supporting_postings_count": 66,
+      "posting_ids": [
+        "5969568911",
+        "5983734064",
+        "5989783492",
+        "5987239980",
+        "5972370915",
+        "5982300432",
+        "5964774530",
+        "6000805227",
+        "5972408749",
+        "5979238099",
+        "5995666089",
+        "6000804540",
+        "5996767200",
+        "5987233012",
+        "5988869393",
+        "5996252513",
+        "5997996462",
+        "5991319463",
+        "5986177203",
+        "5970531286",
+        "5994548741",
+        "5973111570",
+        "5990723811",
+        "5987462482",
+        "5964494066",
+        "5983333533",
+        "6000805333",
+        "5975254354",
+        "5963084588",
+        "5964782207",
+        "5963463980",
+        "5988869388",
+        "5993508417",
+        "5967974292",
+        "5996926719",
+        "5993596793",
+        "5972595057",
+        "5970562569",
+        "5987835937",
+        "5986479610",
+        "5989786317",
+        "5993356835",
+        "5996255177",
+        "5988271203",
+        "5984919007",
+        "5985833675",
+        "5965395340",
+        "5994272064",
+        "5996267978",
+        "5999171090",
+        "5998119869",
+        "5989225267",
+        "5989815714",
+        "5990446853",
+        "5979867013",
+        "5964769841",
+        "5978634946",
+        "5966103129",
+        "5992075787",
+        "5974797440",
+        "5988259882",
+        "5983568755",
+        "5969569058",
+        "5989225523",
+        "5971227402",
+        "5999938052"
+      ]
+    },
+    {
+      "key": "employers",
+      "title": "Employer Concentration",
+      "finding": "There are 56 unique employers competing for talent, with the top 2 employers holding a combined share of 7.6 percent.",
+      "confidence": "High",
+      "supporting_postings_count": 66,
+      "posting_ids": [
+        "5969568911",
+        "5988869393",
+        "5988869388",
+        "5983568755",
+        "5969569058",
+        "5974797440",
+        "5971227402",
+        "5996267978",
+        "5999171090",
+        "5986177203",
+        "5993356835"
+      ]
+    },
+    {
+      "key": "compensation",
+      "title": "Compensation & Disclosure",
+      "finding": "Pay data based on Adzuna Jobs API shows only 5 disclosed salaries, representing a pay disclosure rate of 7.6 percent, with a 25th percentile of 1100000.0, a median of 1100000.0, and a 75th percentile of 1450000.0 in INR annual pay.",
+      "confidence": "Low",
+      "supporting_postings_count": 5,
+      "posting_ids": [
+        "5997996462",
+        "5964494066",
+        "5963084588",
+        "5967974292",
+        "5993596793"
+      ]
+    },
+    {
+      "key": "skills",
+      "title": "In-Demand Skills (Snippet Coverage)",
+      "finding": "Top in-demand skills include AI and SQL, each appearing in 6 of 66 snippets.",
+      "confidence": "Medium",
+      "supporting_postings_count": 66,
+      "posting_ids": [
+        "5963084588",
+        "5964494066",
+        "5965395340",
+        "5973111570",
+        "5975254354",
+        "5979867013",
+        "5982300432",
+        "5983734064",
+        "5985833675",
+        "5987239980",
+        "5988869388",
+        "5988869393",
+        "5993596793",
+        "5996767200",
+        "5998119869",
+        "6000805227"
+      ]
+    }
+  ],
+  "recommendations": {
+    "job_title": "Data Analyst",
+    "salary_band": "INR 1,100,000 - 1,450,000 per year",
+    "top_skills": [
+      "AI (seen in 6 of 66 snippets)",
+      "SQL (seen in 6 of 66 snippets)",
+      "Data Science (seen in 4 of 66 snippets)",
+      "Business Intelligence (seen in 3 of 66 snippets)",
+      "Python (seen in 3 of 66 snippets)"
+    ],
+    "snippet_undercount_note": "Adzuna returns truncated description snippets, so skill frequencies reflect title + snippet occurrences and undercount skills mentioned later in full job descriptions."
+  },
+  "hiring_outlook": {
+    "rating": "Competitive",
+    "reason": "Broad demand across employers (66 postings, top 2 hold 7.6% share) means pay and ad clarity matter.",
+    "demand_only_note": "Outlook reflects employer job-posting demand only; candidate supply is not measured."
+  },
+  "demand_summary": {
+    "relevant_postings": 66,
+    "posted_last_7d": 22,
+    "posted_last_14d": 43,
+    "posted_last_30d": 66,
+    "recent_7d_share_pct": 33.3,
+    "unique_employers": 56,
+    "top2_share_pct": 7.6
+  },
+  "pay_summary": {
+    "status": "ok",
+    "currency": "INR",
+    "period": "annual",
+    "disclosed_count": 5,
+    "predicted_excluded_count": 0,
+    "disclosure_share_pct": 7.6,
+    "p25": 1100000.0,
+    "median": 1100000.0,
+    "p75": 1450000.0,
+    "recommended_band_text": "INR 1,100,000 - 1,450,000 per year",
+    "posting_ids": [
+      "5997996462",
+      "5964494066",
+      "5963084588",
+      "5967974292",
+      "5993596793"
+    ]
+  },
+  "top_skills": [
+    {
+      "skill": "AI",
+      "count": 6,
+      "total_postings": 66,
+      "share_pct": 9.1,
+      "display_text": "AI (seen in 6 of 66 snippets)",
+      "posting_ids": [
+        "5965395340",
+        "5973111570",
+        "5985833675",
+        "5987239980",
+        "5988869388",
+        "5988869393"
+      ]
+    },
+    {
+      "skill": "SQL",
+      "count": 6,
+      "total_postings": 66,
+      "share_pct": 9.1,
+      "display_text": "SQL (seen in 6 of 66 snippets)",
+      "posting_ids": [
+        "5979867013",
+        "5983734064",
+        "5993596793",
+        "5996767200",
+        "5998119869",
+        "6000805227"
+      ]
+    },
+    {
+      "skill": "Data Science",
+      "count": 4,
+      "total_postings": 66,
+      "share_pct": 6.1,
+      "display_text": "Data Science (seen in 4 of 66 snippets)",
+      "posting_ids": [
+        "5963084588",
+        "5964494066",
+        "5965395340",
+        "5975254354"
+      ]
+    },
+    {
+      "skill": "Business Intelligence",
+      "count": 3,
+      "total_postings": 66,
+      "share_pct": 4.5,
+      "display_text": "Business Intelligence (seen in 3 of 66 snippets)",
+      "posting_ids": [
+        "5982300432",
+        "5988869388",
+        "5988869393"
+      ]
+    },
+    {
+      "skill": "Python",
+      "count": 3,
+      "total_postings": 66,
+      "share_pct": 4.5,
+      "display_text": "Python (seen in 3 of 66 snippets)",
+      "posting_ids": [
+        "5993596793",
+        "5998119869",
+        "6000805227"
+      ]
+    },
+    {
+      "skill": "Apache Spark",
+      "count": 2,
+      "total_postings": 66,
+      "share_pct": 3.0,
+      "display_text": "Apache Spark (seen in 2 of 66 snippets)",
+      "posting_ids": [
+        "5998119869",
+        "6000805227"
+      ]
+    },
+    {
+      "skill": "Power BI",
+      "count": 2,
+      "total_postings": 66,
+      "share_pct": 3.0,
+      "display_text": "Power BI (seen in 2 of 66 snippets)",
+      "posting_ids": [
+        "5983734064",
+        "5996767200"
+      ]
+    },
+    {
+      "skill": "AWS",
+      "count": 1,
+      "total_postings": 66,
+      "share_pct": 1.5,
+      "display_text": "AWS (seen in 1 of 66 snippets)",
+      "posting_ids": [
+        "5998119869"
+      ]
+    },
+    {
+      "skill": "Azure",
+      "count": 1,
+      "total_postings": 66,
+      "share_pct": 1.5,
+      "display_text": "Azure (seen in 1 of 66 snippets)",
+      "posting_ids": [
+        "5967974292"
+      ]
+    },
+    {
+      "skill": "Computer Science",
+      "count": 1,
+      "total_postings": 66,
+      "share_pct": 1.5,
+      "display_text": "Computer Science (seen in 1 of 66 snippets)",
+      "posting_ids": [
+        "5964494066"
+      ]
+    }
+  ],
+  "top_employers": [
+    {
+      "company": "Eurofins GSC IT DC",
+      "count": 3,
+      "share_pct": 4.5,
+      "posting_ids": [
+        "5969568911",
+        "5988869393",
+        "5988869388"
+      ]
+    },
+    {
+      "company": "Allegis Global Solutions",
+      "count": 2,
+      "share_pct": 3.0,
+      "posting_ids": [
+        "5983568755",
+        "5969569058"
+      ]
+    },
+    {
+      "company": "Amazon",
+      "count": 2,
+      "share_pct": 3.0,
+      "posting_ids": [
+        "5974797440",
+        "5971227402"
+      ]
+    },
+    {
+      "company": "BlackRock",
+      "count": 2,
+      "share_pct": 3.0,
+      "posting_ids": [
+        "5996267978",
+        "5999171090"
+      ]
+    },
+    {
+      "company": "Euromonitor",
+      "count": 2,
+      "share_pct": 3.0,
+      "posting_ids": [
+        "5986177203",
+        "5993356835"
+      ]
+    }
+  ],
+  "run_notes": {
+    "clarifications_qa": [],
+    "postings_fetched_unique": 99,
+    "postings_relevant": 66,
+    "broaden_retries_used": 0,
+    "assumptions": [],
+    "skipped_salary_notes": [
+      "Skipped 1 disclosed salary value(s) due to 'period_monthly' to keep INR annual data clean."
+    ],
+    "errors": []
+  }
+}

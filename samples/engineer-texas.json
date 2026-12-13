@@ -1,0 +1,348 @@
+{
+  "role": "UI Designer",
+  "location": "Texas",
+  "country_code": "us",
+  "data_source": "Adzuna Jobs API",
+  "summary": "Our analysis of Adzuna Jobs API data for UI Designer roles in Texas shows 40 relevant postings across 27 unique employers. With 11 jobs posted in the last 7 days and 23 in the last 14 days, hiring activity remains active.",
+  "insights": [
+    {
+      "key": "demand",
+      "title": "Hiring Demand & Recency",
+      "finding": "Out of 40 relevant postings, 11 were posted in the last 7 days and 23 in the last 14 days, yielding a recent 7-day share of 27.5%.",
+      "confidence": "High",
+      "supporting_postings_count": 40,
+      "posting_ids": [
+        "5993804328",
+        "5974929828",
+        "5977900467",
+        "5988885014",
+        "5972231224",
+        "5990711266",
+        "5979795727",
+        "5964063154",
+        "5990439433",
+        "5990439424",
+        "5986357325",
+        "5971274781",
+        "5996473221",
+        "5999906349",
+        "6002033438",
+        "5995784419",
+        "5997226937",
+        "5972945866",
+        "5989802150",
+        "5995744627",
+        "5999557300",
+        "5970544665",
+        "5986465208",
+        "5979405280",
+        "5979405218",
+        "5979405353",
+        "5979405206",
+        "5979405174",
+        "5979405243",
+        "5979405165",
+        "5979405335",
+        "5987638723",
+        "5987638579",
+        "6000213563",
+        "5996670498",
+        "5987542268",
+        "6001431125",
+        "5990836117",
+        "5971861923",
+        "5988278126"
+      ]
+    },
+    {
+      "key": "employers",
+      "title": "Employer Concentration",
+      "finding": "There are 27 unique employers hiring for this role, with the top 2 employers holding a 30.0% share of the market.",
+      "confidence": "High",
+      "supporting_postings_count": 40,
+      "posting_ids": [
+        "5979405280",
+        "5979405218",
+        "5979405353",
+        "5979405206",
+        "5979405174",
+        "5979405243",
+        "5979405165",
+        "5979405335",
+        "5987638723",
+        "5987638579",
+        "5972231224",
+        "6002033438",
+        "5999906349",
+        "6001431125",
+        "5979795727",
+        "5999557300",
+        "5993804328",
+        "5988885014"
+      ]
+    },
+    {
+      "key": "compensation",
+      "title": "Compensation & Disclosure",
+      "finding": "Pay data is currently insufficient, with only 3 disclosed salaries out of 40 postings, representing a pay disclosure rate of 7.5%.",
+      "confidence": "Low",
+      "supporting_postings_count": 3,
+      "posting_ids": [
+        "5964063154",
+        "5986357325",
+        "5987542268"
+      ]
+    },
+    {
+      "key": "skills",
+      "title": "In-Demand Skills (Snippet Coverage)",
+      "finding": "Top skills include Angular and TypeScript, each seen in 3 of 40 snippets.",
+      "confidence": "Medium",
+      "supporting_postings_count": 40,
+      "posting_ids": [
+        "5986357325",
+        "5988885014",
+        "5990439424",
+        "5990439433",
+        "5993804328",
+        "5996473221"
+      ]
+    }
+  ],
+  "recommendations": {
+    "job_title": "UI Designer",
+    "salary_band": "Insufficient pay data",
+    "top_skills": [
+      "Angular (seen in 3 of 40 snippets)",
+      "TypeScript (seen in 3 of 40 snippets)",
+      "Adobe Lightroom (seen in 2 of 40 snippets)",
+      "Adobe Photoshop (seen in 2 of 40 snippets)",
+      "Adobe Substance 3D (seen in 2 of 40 snippets)"
+    ],
+    "snippet_undercount_note": "Adzuna returns truncated description snippets, so skill frequencies reflect title + snippet occurrences and undercount skills mentioned later in full job descriptions."
+  },
+  "hiring_outlook": {
+    "rating": "Favourable",
+    "reason": "Measured posting volume (40 postings) indicates manageable competition, though 7.5% pay disclosure requires salary validation.",
+    "demand_only_note": "Outlook reflects employer job-posting demand only; candidate supply is not measured."
+  },
+  "demand_summary": {
+    "relevant_postings": 40,
+    "posted_last_7d": 11,
+    "posted_last_14d": 23,
+    "posted_last_30d": 40,
+    "recent_7d_share_pct": 27.5,
+    "unique_employers": 27,
+    "top2_share_pct": 30.0
+  },
+  "pay_summary": {
+    "status": "insufficient_pay_data",
+    "currency": "USD",
+    "period": "annual",
+    "disclosed_count": 3,
+    "predicted_excluded_count": 36,
+    "disclosure_share_pct": 7.5,
+    "p25": null,
+    "median": null,
+    "p75": null,
+    "recommended_band_text": "Insufficient pay data",
+    "posting_ids": [
+      "5964063154",
+      "5986357325",
+      "5987542268"
+    ]
+  },
+  "top_skills": [
+    {
+      "skill": "Angular",
+      "count": 3,
+      "total_postings": 40,
+      "share_pct": 7.5,
+      "display_text": "Angular (seen in 3 of 40 snippets)",
+      "posting_ids": [
+        "5990439424",
+        "5990439433",
+        "5996473221"
+      ]
+    },
+    {
+      "skill": "TypeScript",
+      "count": 3,
+      "total_postings": 40,
+      "share_pct": 7.5,
+      "display_text": "TypeScript (seen in 3 of 40 snippets)",
+      "posting_ids": [
+        "5986357325",
+        "5990439424",
+        "5990439433"
+      ]
+    },
+    {
+      "skill": "Adobe Lightroom",
+      "count": 2,
+      "total_postings": 40,
+      "share_pct": 5.0,
+      "display_text": "Adobe Lightroom (seen in 2 of 40 snippets)",
+      "posting_ids": [
+        "5988885014",
+        "5993804328"
+      ]
+    },
+    {
+      "skill": "Adobe Photoshop",
+      "count": 2,
+      "total_postings": 40,
+      "share_pct": 5.0,
+      "display_text": "Adobe Photoshop (seen in 2 of 40 snippets)",
+      "posting_ids": [
+        "5988885014",
+        "5993804328"
+      ]
+    },
+    {
+      "skill": "Adobe Substance 3D",
+      "count": 2,
+      "total_postings": 40,
+      "share_pct": 5.0,
+      "display_text": "Adobe Substance 3D (seen in 2 of 40 snippets)",
+      "posting_ids": [
+        "5988885014",
+        "5993804328"
+      ]
+    },
+    {
+      "skill": "Canva",
+      "count": 2,
+      "total_postings": 40,
+      "share_pct": 5.0,
+      "display_text": "Canva (seen in 2 of 40 snippets)",
+      "posting_ids": [
+        "5988885014",
+        "5993804328"
+      ]
+    },
+    {
+      "skill": "Figma",
+      "count": 2,
+      "total_postings": 40,
+      "share_pct": 5.0,
+      "display_text": "Figma (seen in 2 of 40 snippets)",
+      "posting_ids": [
+        "5988885014",
+        "5993804328"
+      ]
+    },
+    {
+      "skill": "JavaScript",
+      "count": 2,
+      "total_postings": 40,
+      "share_pct": 5.0,
+      "display_text": "JavaScript (seen in 2 of 40 snippets)",
+      "posting_ids": [
+        "5990439424",
+        "5996473221"
+      ]
+    },
+    {
+      "skill": "React",
+      "count": 2,
+      "total_postings": 40,
+      "share_pct": 5.0,
+      "display_text": "React (seen in 2 of 40 snippets)",
+      "posting_ids": [
+        "5986357325",
+        "5999906349"
+      ]
+    },
+    {
+      "skill": ".NET",
+      "count": 1,
+      "total_postings": 40,
+      "share_pct": 2.5,
+      "display_text": ".NET (seen in 1 of 40 snippets)",
+      "posting_ids": [
+        "5999906349"
+      ]
+    }
+  ],
+  "top_employers": [
+    {
+      "company": "Hudson Manpower",
+      "count": 10,
+      "share_pct": 25.0,
+      "posting_ids": [
+        "5979405280",
+        "5979405218",
+        "5979405353",
+        "5979405206",
+        "5979405174",
+        "5979405243",
+        "5979405165",
+        "5979405335",
+        "5987638723",
+        "5987638579"
+      ]
+    },
+    {
+      "company": "Aditi Consulting",
+      "count": 2,
+      "share_pct": 5.0,
+      "posting_ids": [
+        "5972231224",
+        "6002033438"
+      ]
+    },
+    {
+      "company": "Cognizant",
+      "count": 2,
+      "share_pct": 5.0,
+      "posting_ids": [
+        "5999906349",
+        "6001431125"
+      ]
+    },
+    {
+      "company": "Q2 Software",
+      "count": 2,
+      "share_pct": 5.0,
+      "posting_ids": [
+        "5979795727",
+        "5999557300"
+      ]
+    },
+    {
+      "company": "Workada",
+      "count": 2,
+      "share_pct": 5.0,
+      "posting_ids": [
+        "5993804328",
+        "5988885014"
+      ]
+    }
+  ],
+  "run_notes": {
+    "clarifications_qa": [
+      {
+        "round": 1,
+        "questions": [
+          "What specific type of engineer are you looking for (e.g., Software, Mechanical, Civil)?",
+          "Which city or metro area in Texas would you like to target?"
+        ],
+        "answer": "UI Designer"
+      }
+    ],
+    "postings_fetched_unique": 93,
+    "postings_relevant": 40,
+    "broaden_retries_used": 0,
+    "assumptions": [
+      "Location broadened to statewide Texas due to user providing UI Designer role after initial Texas request"
+    ],
+    "skipped_salary_notes": [
+      "Excluded 36 posting(s) with Adzuna estimated salaries (salary_is_predicted=True).",
+      "Skipped 1 disclosed salary value(s) due to 'period_unclear' to keep USD annual data clean."
+    ],
+    "errors": [
+      "Batch 3 LLM analysis failed (RuntimeError); kept postings as relevant without extracted skills."
+    ]
+  }
+}
