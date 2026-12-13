@@ -1,30 +1,34 @@
-"""Minimal, professional Streamlit UI for the Talent Market Scout Agent."""
+"""Calm B2B Streamlit UI for the Talent Market Scout Agent."""
 
 from __future__ import annotations
 
+import html
 import uuid
+from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 import streamlit as st
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
-from src.config import (
-    CONFIDENCE_HIGH_MIN,
-    CONFIDENCE_MEDIUM_MIN,
-    MAX_CONCURRENCY,
-    MIN_DISCLOSED_SALARIES,
-)
-from src.graph import build_graph, build_initial_state, extract_interrupt_payload
+from src.config import MAX_CONCURRENCY
+from src.graph import build_graph, build_initial_state
 from src.memory import create_preference_store
 from src.render import render_markdown
 from src.schemas import MarketBrief
 
 st.set_page_config(
     page_title="Talent Market Scout",
-    page_icon="🧭",
     layout="wide",
 )
+
+_CSS_PATH = Path(".streamlit/styles.css")
+
+
+def _inject_css() -> None:
+    if _CSS_PATH.exists():
+        st.markdown(f"<style>{_CSS_PATH.read_text(encoding='utf-8')}</style>", unsafe_allow_html=True)
 
 
 @st.cache_resource
@@ -35,378 +39,601 @@ def get_scout_graph():
 
 def _init_session_state() -> None:
     defaults: dict[str, Any] = {
-        "thread_id": None,
+        "thread_id": f"ui-{uuid.uuid4().hex[:8]}",
         "pending_interrupt": None,
-        "brief_result": None,
+        "brief_state": None,
+        "brief_date": None,
+        "progress_steps": [],
+        "last_request": None,
         "run_error": None,
+        "form_role": "",
+        "form_location": "",
+        "form_seniority": "",
+        "form_work_mode": "",
+        "form_currency": "",
     }
     for key, val in defaults.items():
         if key not in st.session_state:
             st.session_state[key] = val
 
 
-def _confidence_badge(level: str) -> str:
-    colors = {
-        "High": "🟢 **High**",
-        "Medium": "🟡 **Medium**",
-        "Low": "🔴 **Low**",
-    }
-    return colors.get(level, level)
-
-
-def _outlook_badge(rating: str) -> str:
-    colors = {
-        "Favourable": "🟢 Favourable",
-        "Competitive": "🟡 Competitive",
-        "Hard to fill": "🔴 Hard to fill",
-    }
-    return colors.get(rating, rating)
-
-
-def _run_graph_start(
-    role: str,
-    location: str,
-    seniority: str,
-    work_mode: str,
-    currency: str,
-    user_id: str,
-    review_plan: bool,
-) -> None:
-    graph = get_scout_graph()
-    thread_id = f"ui-{uuid.uuid4().hex[:8]}"
-    clean_user = user_id.strip() or "default"
-    st.session_state.thread_id = thread_id
-    st.session_state.user_id = clean_user
+def _reset_session() -> None:
+    st.session_state.thread_id = f"ui-{uuid.uuid4().hex[:8]}"
     st.session_state.pending_interrupt = None
-    st.session_state.brief_result = None
+    st.session_state.brief_state = None
+    st.session_state.brief_date = None
+    st.session_state.progress_steps = []
+    st.session_state.last_request = None
     st.session_state.run_error = None
+    st.session_state.form_role = ""
+    st.session_state.form_location = ""
+    st.session_state.form_seniority = ""
+    st.session_state.form_work_mode = ""
+    st.session_state.form_currency = ""
+
+
+def _badge_html(label: str, kind: str) -> str:
+    css_class = {
+        "High": "status-green",
+        "Favourable": "status-green",
+        "Medium": "status-amber",
+        "Competitive": "status-amber",
+        "Low": "status-grey",
+        "Hard to fill": "status-red",
+    }.get(kind, "status-grey")
+    return f'<span class="status-badge {css_class}">{html.escape(label)}</span>'
+
+
+def _friendly_error_message(exc: Exception) -> str:
+    msg = str(exc)
+    lowered = msg.lower()
+    if "gemini_api_key" in lowered or "google_api_key" in lowered or "api key" in lowered:
+        return (
+            "The Gemini API key is missing or invalid. Check your .env configuration and try again."
+        )
+    if "429" in lowered or "rate limit" in lowered or "quota" in lowered:
+        return "The AI or jobs service is temporarily rate-limited. Wait a moment and try again."
+    if "timeout" in lowered or "timed out" in lowered:
+        return "The request timed out while waiting on an external service. Please try again."
+    return "Something went wrong while generating the market brief. Please try again."
+
+
+def _format_step_update(node_name: str, update: dict[str, Any]) -> str | None:
+    if node_name == "intake_and_assess":
+        if update.get("needs_clarification"):
+            return "Assessed request — clarification needed before searching"
+        return f"Assessed request — {update.get('role', 'role')} in {update.get('location', 'location')}"
+    if node_name == "clarify_human":
+        return "Recorded clarification answers"
+    if node_name == "plan_search":
+        plan = update.get("search_plan") or {}
+        titles = ", ".join(plan.get("title_variants") or [])
+        days = plan.get("max_days_old", 30)
+        return f"Planned search — titles: {titles} (last {days} days)"
+    if node_name == "review_search_plan":
+        return "Confirmed search plan"
+    if node_name == "fetch_agent":
+        return "Evaluating Adzuna search queries"
+    if node_name == "fetch_tools":
+        count = len(update.get("raw_postings") or [])
+        return f"Fetched postings from Adzuna — {count} collected so far"
+    if node_name == "dedupe_postings":
+        count = len(update.get("raw_postings") or [])
+        return f"Deduplicated postings — {count} unique postings"
+    if node_name == "analyze_batch":
+        count = len(update.get("batch_results") or [])
+        return f"Analysed posting batch — {count} postings evaluated"
+    if node_name == "compute_stats":
+        rel = (update.get("computed_stats") or {}).get("relevant_count", 0)
+        return f"Computed market statistics — {rel} relevant postings"
+    if node_name == "broaden_search":
+        attempt = update.get("broaden_count", 1)
+        return f"Broadening search — retry {attempt} of 2"
+    if node_name == "write_brief":
+        return "Wrote structured market brief"
+    return None
+
+
+def _execute_stream(input_or_cmd: Any, config: dict[str, Any]) -> None:
+    graph = get_scout_graph()
+    steps: list[str] = list(st.session_state.progress_steps)
+
+    with st.container(border=True):
+        st.markdown("**Run progress**")
+        log_placeholder = st.empty()
+
+        def _render_steps() -> None:
+            if not steps:
+                log_placeholder.markdown('<div class="muted-text">Starting workflow...</div>', unsafe_allow_html=True)
+            else:
+                items_html = "".join(
+                    f'<div class="step-log-line">{idx}. {html.escape(text)}</div>'
+                    for idx, text in enumerate(steps, start=1)
+                )
+                log_placeholder.markdown(items_html, unsafe_allow_html=True)
+
+        _render_steps()
+
+        interrupt_payload = None
+        for chunk in graph.stream(input_or_cmd, config=config, stream_mode="updates"):
+            if not isinstance(chunk, dict):
+                continue
+            if "__interrupt__" in chunk:
+                intr = chunk["__interrupt__"]
+                if intr:
+                    first = intr[0]
+                    interrupt_payload = getattr(first, "value", first)
+                continue
+
+            for node_name, update in chunk.items():
+                if isinstance(update, dict):
+                    line = _format_step_update(node_name, update)
+                    if line:
+                        steps.append(line)
+                        st.session_state.progress_steps = list(steps)
+                        _render_steps()
+
+    snapshot = graph.get_state(config)
+    if interrupt_payload is None and getattr(snapshot, "interrupts", None):
+        first = snapshot.interrupts[0]
+        interrupt_payload = getattr(first, "value", first)
+
+    if interrupt_payload is not None:
+        st.session_state.pending_interrupt = interrupt_payload
+        st.session_state.brief_state = None
+    else:
+        st.session_state.pending_interrupt = None
+        st.session_state.brief_state = dict(snapshot.values)
+        st.session_state.brief_date = datetime.now().strftime("%d %b %Y")
+
+
+def _start_run(role: str, location: str, seniority: str, work_mode: str, currency: str) -> None:
+    thread_id = f"ui-{uuid.uuid4().hex[:8]}"
+    st.session_state.thread_id = thread_id
+    st.session_state.pending_interrupt = None
+    st.session_state.brief_state = None
+    st.session_state.brief_date = None
+    st.session_state.progress_steps = []
+    st.session_state.run_error = None
+    st.session_state.last_request = {
+        "role": role.strip(),
+        "location": location.strip(),
+        "seniority": seniority.strip(),
+        "work_mode": work_mode,
+        "currency": currency.strip().upper(),
+    }
 
     config = {
-        "configurable": {"thread_id": thread_id, "user_id": clean_user},
+        "configurable": {"thread_id": thread_id, "user_id": "default"},
         "max_concurrency": MAX_CONCURRENCY,
     }
     initial_state = build_initial_state(
-        role=role,
-        location=location,
+        role=role.strip(),
+        location=location.strip(),
         seniority=seniority.strip() or None,
-        work_mode=None if work_mode == "Any" else work_mode.lower(),
+        work_mode=work_mode.lower() if work_mode else None,
         currency=currency.strip().upper() or None,
-        user_id=clean_user,
-        review_plan=review_plan,
     )
 
     try:
-        result = graph.invoke(initial_state, config=config)
-        payload = extract_interrupt_payload(graph, config, result)
-        if payload is not None:
-            st.session_state.pending_interrupt = payload
-        else:
-            st.session_state.brief_result = result
+        _execute_stream(initial_state, config)
     except Exception as exc:
-        st.session_state.run_error = f"Run failed: {exc}"
+        st.session_state.run_error = _friendly_error_message(exc)
 
 
-def _resume_graph(answer: Any) -> None:
-    graph = get_scout_graph()
+def _resume_run(answer: Any) -> None:
     thread_id = st.session_state.thread_id
     if not thread_id:
-        st.session_state.run_error = "Missing thread ID for resume. Please start a new search."
+        st.session_state.run_error = "Session expired. Please start a new search."
         return
 
+    st.session_state.run_error = None
     config = {
-        "configurable": {"thread_id": thread_id, "user_id": st.session_state.get("user_id", "default")},
+        "configurable": {"thread_id": thread_id, "user_id": "default"},
         "max_concurrency": MAX_CONCURRENCY,
     }
-    resume_val = answer if isinstance(answer, dict) else (str(answer).strip() or "skip")
     try:
-        result = graph.invoke(Command(resume=resume_val), config=config)
-        payload = extract_interrupt_payload(graph, config, result)
-        if payload is not None:
-            st.session_state.pending_interrupt = payload
-        else:
-            st.session_state.pending_interrupt = None
-            st.session_state.brief_result = result
+        _execute_stream(Command(resume=answer), config)
     except Exception as exc:
-        st.session_state.run_error = f"Resume failed: {exc}"
+        st.session_state.run_error = _friendly_error_message(exc)
 
 
-def _render_brief_view(result: dict[str, Any]) -> None:
-    brief_dict = result.get("brief")
+def _render_request_screen() -> None:
+    st.markdown("#### Quick examples")
+    ex_col1, ex_col2, _ = st.columns([1.4, 1.4, 3.2])
+    run_example: tuple[str, str] | None = None
+    if ex_col1.button("Data Analyst, Bangalore", use_container_width=True):
+        st.session_state.form_role = "Data Analyst"
+        st.session_state.form_location = "Bangalore"
+        run_example = ("Data Analyst", "Bangalore")
+    if ex_col2.button("Engineer, Texas", use_container_width=True):
+        st.session_state.form_role = "Engineer"
+        st.session_state.form_location = "Texas"
+        run_example = ("Engineer", "Texas")
+
+    with st.container(border=True):
+        st.markdown("#### Hiring request")
+        with st.form("request_form"):
+            col_role, col_loc = st.columns(2)
+            role = col_role.text_input(
+                "Role (required)",
+                value=st.session_state.form_role,
+                placeholder="e.g. Data Analyst",
+            )
+            location = col_loc.text_input(
+                "Location (required)",
+                value=st.session_state.form_location,
+                placeholder="e.g. Bangalore",
+            )
+
+            with st.expander("More options", expanded=False):
+                opt1, opt2, opt3 = st.columns(3)
+                seniority = opt1.text_input(
+                    "Seniority",
+                    value=st.session_state.form_seniority,
+                    placeholder="e.g. Senior",
+                )
+                work_mode_options = ["", "Remote", "Hybrid", "On-site"]
+                current_mode = (
+                    st.session_state.form_work_mode
+                    if st.session_state.form_work_mode in work_mode_options
+                    else ""
+                )
+                work_mode = opt2.selectbox(
+                    "Work mode",
+                    options=work_mode_options,
+                    index=work_mode_options.index(current_mode),
+                    format_func=lambda v: "Any" if v == "" else v,
+                )
+                currency = opt3.text_input(
+                    "Currency",
+                    value=st.session_state.form_currency,
+                    placeholder="e.g. INR, USD",
+                )
+
+            submitted = st.form_submit_button("Generate brief", type="primary")
+
+    if run_example is not None:
+        _start_run(run_example[0], run_example[1], "", "", "")
+        st.rerun()
+
+    if submitted:
+        st.session_state.form_role = role
+        st.session_state.form_location = location
+        st.session_state.form_seniority = seniority
+        st.session_state.form_work_mode = work_mode
+        st.session_state.form_currency = currency
+
+        if not role.strip() or not location.strip():
+            st.error("Please enter both a job role and a location before generating a brief.")
+        else:
+            _start_run(role, location, seniority, work_mode, currency)
+            st.rerun()
+
+
+def _render_clarify_screen() -> None:
+    payload = st.session_state.pending_interrupt or {}
+    last_req = st.session_state.last_request or {}
+
+    req_parts = [f"**Role:** {last_req.get('role', '')}", f"**Location:** {last_req.get('location', '')}"]
+    if last_req.get("seniority"):
+        req_parts.append(f"**Seniority:** {last_req['seniority']}")
+    if last_req.get("work_mode"):
+        req_parts.append(f"**Work mode:** {last_req['work_mode']}")
+    if last_req.get("currency"):
+        req_parts.append(f"**Currency:** {last_req['currency']}")
+
+    with st.container(border=True):
+        st.caption("Original request")
+        st.markdown(" &nbsp;|&nbsp; ".join(req_parts))
+
+    if payload.get("type") == "plan_review":
+        plan = payload.get("search_plan") or {}
+        with st.container(border=True):
+            st.markdown("#### Review search plan")
+            with st.form("plan_review_form"):
+                titles = st.text_input(
+                    "Job title variants (comma-separated)",
+                    value=", ".join(plan.get("title_variants", [])),
+                )
+                loc = st.text_input("Search location", value=plan.get("location", ""))
+                days = st.number_input(
+                    "Maximum posting age (days)",
+                    min_value=7,
+                    max_value=90,
+                    value=int(plan.get("max_days_old", 30)),
+                )
+                cont = st.form_submit_button("Continue", type="primary")
+        if cont:
+            _resume_run(
+                {
+                    "title_variants": [t.strip() for t in titles.split(",") if t.strip()],
+                    "location": loc.strip(),
+                    "max_days_old": int(days),
+                }
+            )
+            st.rerun()
+        return
+
+    questions: list[str] = list(payload.get("questions") or [])[:3]
+    round_num = payload.get("round", 1)
+
+    with st.container(border=True):
+        st.markdown(f"#### Clarify your request (Round {round_num} of 2)")
+        st.caption("Answer the questions below so the market brief targets the right postings.")
+
+        with st.form("clarify_form"):
+            answers: list[str] = []
+            for idx, q in enumerate(questions):
+                ans = st.text_input(
+                    q,
+                    key=f"clarify_q_{round_num}_{idx}",
+                    placeholder="Leave blank to apply a sensible default",
+                )
+                answers.append(ans)
+            submitted = st.form_submit_button("Continue", type="primary")
+
+    if submitted:
+        paired = [
+            f"{q} -> {ans.strip()}"
+            for q, ans in zip(questions, answers)
+            if ans.strip()
+        ]
+        resume_text = "; ".join(paired) if paired else "skip"
+        _resume_run(resume_text)
+        st.rerun()
+
+
+def _render_brief_screen() -> None:
+    state_vals = st.session_state.brief_state or {}
+    brief_dict = state_vals.get("brief")
     if not brief_dict:
-        st.error("No brief was generated.")
+        st.error("No brief was generated for this run. Please try again.")
         return
 
     brief = MarketBrief.model_validate(brief_dict)
     demand = brief.demand_summary
     pay = brief.pay_summary
+    rn = brief.run_notes
+    raw_postings = state_vals.get("raw_postings") or []
+    postings_by_id = {str(p.get("id")): p for p in raw_postings if p.get("id")}
 
-    st.subheader(f"{brief.role} — {brief.location}")
-    st.caption(
-        f"Data Source: {brief.data_source} (`country={brief.country_code}`) | "
-        f"Thread: `{st.session_state.thread_id}`"
+    # Edge-case banners (zero postings, retries used up, non-fatal API warnings)
+    if rn.postings_relevant == 0:
+        st.warning(
+            "No matching postings were found on Adzuna for this search, even after broadening criteria. "
+            "Consider widening the location or using a more common job title."
+        )
+    elif rn.broaden_retries_used >= 2 and rn.postings_relevant < 15:
+        st.info(
+            f"All {rn.broaden_retries_used} search-broadening retries were used, returning "
+            f"{rn.postings_relevant} relevant posting(s). Treat low-count insights as directional."
+        )
+
+    if rn.errors:
+        st.warning(
+            "Some external requests returned warnings during this run. "
+            "See Run notes below for details."
+        )
+
+    # 1. Header: role, location, date, hiring outlook badge + one-line reason
+    run_date = st.session_state.brief_date or datetime.now().strftime("%d %b %Y")
+    outlook_badge = _badge_html(brief.hiring_outlook.rating, brief.hiring_outlook.rating)
+    with st.container(border=True):
+        st.markdown(f"### {html.escape(brief.role)} — {html.escape(brief.location)}")
+        st.markdown(
+            f'<div class="brief-header-meta">Generated {html.escape(run_date)} &nbsp;|&nbsp; '
+            f'Country: {html.escape(brief.country_code.upper())} &nbsp;|&nbsp; '
+            f'Hiring outlook: {outlook_badge}</div>',
+            unsafe_allow_html=True,
+        )
+        st.write(brief.hiring_outlook.reason)
+        st.caption(brief.hiring_outlook.demand_only_note)
+
+    # 2. Summary
+    st.markdown("#### Summary")
+    with st.container(border=True):
+        st.write(brief.summary)
+
+    # 3. Four metrics: relevant postings, median pay, middle 50% range, share disclosing pay
+    st.markdown("#### Key metrics")
+    has_pay = (
+        pay.status == "ok"
+        and pay.median is not None
+        and pay.p25 is not None
+        and pay.p75 is not None
+    )
+    median_display = f"{pay.currency} {pay.median:,.0f}" if has_pay else "Insufficient pay data"
+    range_display = (
+        f"{pay.currency} {pay.p25:,.0f} – {pay.p75:,.0f}" if has_pay else "Insufficient pay data"
     )
 
-    # Top KPI Row
-    col1, col2, col3, col4 = st.columns(4)
-    col1.metric("Relevant Postings", demand.get("relevant_postings", 0))
-    col2.metric("Hiring Outlook", _outlook_badge(brief.hiring_outlook.rating))
-    median_str = (
-        f"{pay.currency} {pay.median:,.0f}"
-        if pay.status == "ok" and pay.median is not None
-        else "Insufficient pay data"
-    )
-    col3.metric("Median Annual Pay", median_str)
-    col4.metric("Unique Employers", demand.get("unique_employers", 0))
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Relevant postings", f"{demand.get('relevant_postings', 0)}")
+    m2.metric("Median pay", median_display)
+    m3.metric("Middle 50% range", range_display)
+    m4.metric("Share disclosing pay", f"{pay.disclosure_share_pct:.1f}%")
 
-    # Executive Summary & Outlook
-    st.markdown("### Executive Summary")
-    st.write(brief.summary)
-
-    st.info(
-        f"**Hiring Outlook — {brief.hiring_outlook.rating}:** {brief.hiring_outlook.reason}\n\n"
-        f"*{brief.hiring_outlook.demand_only_note}*"
-    )
-
-    # Insights with Confidence Badges & Traceable Posting IDs
-    st.markdown("### Key Insights")
+    # 4. Insights as cards with confidence badge, supporting count, expandable source links
+    st.markdown("#### Insights")
     for ins in brief.insights:
+        badge = _badge_html(f"Confidence: {ins.confidence}", ins.confidence)
         with st.container(border=True):
-            header_cols = st.columns([3, 1, 1])
-            header_cols[0].markdown(f"**{ins.title}**")
-            header_cols[1].markdown(_confidence_badge(ins.confidence))
-            header_cols[2].markdown(f"`{ins.supporting_postings_count}` postings")
+            top_left, top_right = st.columns([3, 1.4])
+            top_left.markdown(f"**{ins.title}**")
+            top_right.markdown(
+                f'<div style="text-align:right;">{badge} &nbsp; '
+                f'<span class="muted-text">{ins.supporting_postings_count} postings</span></div>',
+                unsafe_allow_html=True,
+            )
             st.write(ins.finding)
-            if ins.posting_ids:
-                with st.expander(f"Evidence posting IDs ({len(ins.posting_ids)})"):
-                    st.code(", ".join(ins.posting_ids), language="text")
 
-    # Recommendations & Compensation Details
+            if ins.posting_ids:
+                with st.expander(f"Source posting links ({len(ins.posting_ids)})", expanded=False):
+                    shown_ids = ins.posting_ids[:25]
+                    for pid in shown_ids:
+                        p = postings_by_id.get(str(pid))
+                        if p:
+                            title = p.get("title") or "Untitled posting"
+                            company = p.get("company") or "Unknown employer"
+                            url = (p.get("redirect_url") or "").strip()
+                            if url:
+                                st.markdown(f"- [{title} — {company}]({url})")
+                            else:
+                                st.markdown(f"- {title} — {company} (`ID: {pid}`)")
+                        else:
+                            st.markdown(f"- Posting ID `{pid}`")
+                    if len(ins.posting_ids) > 25:
+                        st.caption(f"Showing first 25 of {len(ins.posting_ids)} supporting postings.")
+
+    # 5. Top skills (horizontal bar chart) and Top employers (table)
+    st.markdown("#### Skills & employers")
     left_col, right_col = st.columns(2)
+
     with left_col:
-        st.markdown("### Recommendations")
-        st.markdown(f"- **Suggested Job Title:** {brief.recommendations.job_title}")
-        st.markdown(f"- **Recommended Salary Band:** {brief.recommendations.salary_band}")
-        st.markdown("- **Top Skills to Lead With:**")
-        for s in brief.recommendations.top_skills:
-            st.markdown(f"  - {s}")
-        st.caption(brief.recommendations.snippet_undercount_note)
+        with st.container(border=True):
+            st.markdown("**Top skills (title + snippet)**")
+            if brief.top_skills:
+                chart_rows = [
+                    {"Skill": s.skill, "Postings": s.count}
+                    for s in brief.top_skills
+                ]
+                st.bar_chart(
+                    chart_rows,
+                    x="Skill",
+                    y="Postings",
+                    horizontal=True,
+                    sort=False,
+                    color="#4F46E5",
+                )
+                st.caption(brief.recommendations.snippet_undercount_note)
+            else:
+                st.caption("No recurring skills were extracted from the available postings.")
 
     with right_col:
-        st.markdown("### Compensation Snapshot")
-        st.markdown(f"- **Currency / Period:** {pay.currency} ({pay.period})")
-        st.markdown(
-            f"- **Disclosed Non-Predicted:** {pay.disclosed_count} ({pay.disclosure_share_pct}%)"
-        )
-        st.markdown(f"- **Adzuna-Predicted Excluded:** {pay.predicted_excluded_count}")
-        if pay.status == "ok" and pay.p25 is not None and pay.p75 is not None and pay.median is not None:
-            st.markdown(f"- **25th Percentile:** {pay.currency} {pay.p25:,.0f}")
-            st.markdown(f"- **Median (50th):** {pay.currency} {pay.median:,.0f}")
-            st.markdown(f"- **75th Percentile:** {pay.currency} {pay.p75:,.0f}")
-        else:
-            st.warning(
-                f"Insufficient pay data (fewer than {MIN_DISCLOSED_SALARIES} non-predicted disclosed salaries)."
-            )
-
-    # Tables: Skills & Employers
-    tbl_left, tbl_right = st.columns(2)
-    with tbl_left:
-        st.markdown("### Top Skills (Title + Snippet)")
-        if brief.top_skills:
-            st.dataframe(
-                [
-                    {
-                        "Skill": s.skill,
-                        "Snippets": f"{s.count} / {s.total_postings}",
-                        "Share %": s.share_pct,
-                    }
-                    for s in brief.top_skills
-                ],
-                use_container_width=True,
-                hide_index=True,
-            )
-        else:
-            st.caption("No recurring skills extracted.")
-
-    with tbl_right:
-        st.markdown("### Top Hiring Employers")
-        if brief.top_employers:
-            st.dataframe(
-                [
+        with st.container(border=True):
+            st.markdown("**Top employers**")
+            if brief.top_employers:
+                employer_rows = [
                     {
                         "Employer": e.company,
                         "Postings": e.count,
-                        "Share %": e.share_pct,
+                        "Share": f"{e.share_pct:.1f}%",
                     }
                     for e in brief.top_employers
-                ],
-                use_container_width=True,
-                hide_index=True,
-            )
-        else:
-            st.caption("No employer data available.")
+                ]
+                st.dataframe(employer_rows, use_container_width=True, hide_index=True)
+            else:
+                st.caption("No employer concentration data available.")
 
-    # Export Buttons
-    st.markdown("### Export Market Brief")
-    dl_col1, dl_col2 = st.columns(2)
-    md_content = render_markdown(brief)
-    json_content = brief.model_dump_json(indent=2)
+    # 6. Recommendations: job title, salary band, lead skills
+    st.markdown("#### Recommendations")
+    with st.container(border=True):
+        rec_c1, rec_c2 = st.columns(2)
+        rec_c1.markdown("**Recommended job title**")
+        rec_c1.write(brief.recommendations.job_title)
+        rec_c2.markdown("**Recommended salary band**")
+        rec_c2.write(brief.recommendations.salary_band)
+
+        st.markdown("**Lead skills for the job description**")
+        for skill_line in brief.recommendations.top_skills:
+            st.markdown(f"- {skill_line}")
+
+    # 7. Run notes, collapsed
+    with st.expander("Run notes", expanded=False):
+        st.markdown(
+            f"- **Unique postings fetched:** {rn.postings_fetched_unique}\n"
+            f"- **Relevant postings analysed:** {rn.postings_relevant}\n"
+            f"- **Broadening retries used:** {rn.broaden_retries_used}"
+        )
+        if rn.clarifications_qa:
+            st.markdown("**Clarifying questions & answers**")
+            for qa in rn.clarifications_qa:
+                st.markdown(
+                    f"- Round {qa.get('round', '?')}: {qa.get('questions')} — **{qa.get('answer')}**"
+                )
+        if rn.assumptions:
+            st.markdown("**Assumptions**")
+            for note in rn.assumptions:
+                st.markdown(f"- {note}")
+        if rn.skipped_salary_notes:
+            st.markdown("**Compensation filtering log**")
+            for note in rn.skipped_salary_notes:
+                st.markdown(f"- {note}")
+        if rn.errors:
+            st.markdown("**Warnings**")
+            for err in rn.errors:
+                st.markdown(f"- {err}")
+
+    # 8. Download buttons for JSON and Markdown
+    st.markdown("#### Export")
+    dl1, dl2, _ = st.columns([1.2, 1.2, 3.6])
     slug = f"{brief.role}_{brief.location}".lower().replace(" ", "-")
-    dl_col1.download_button(
-        "Download Markdown (.md)",
-        data=md_content,
-        file_name=f"{slug}.md",
-        mime="text/markdown",
-        use_container_width=True,
-    )
-    dl_col2.download_button(
-        "Download JSON (.json)",
-        data=json_content,
+    dl1.download_button(
+        "Download JSON",
+        data=brief.model_dump_json(indent=2),
         file_name=f"{slug}.json",
         mime="application/json",
         use_container_width=True,
     )
+    dl2.download_button(
+        "Download Markdown",
+        data=render_markdown(brief),
+        file_name=f"{slug}.md",
+        mime="text/markdown",
+        use_container_width=True,
+    )
 
-    # Run Notes
-    rn = brief.run_notes
-    with st.expander("Run Notes & Audit Trail"):
-        st.markdown(
-            f"- **Unique Postings Fetched:** {rn.postings_fetched_unique}  \n"
-            f"- **Relevant Postings Analysed:** {rn.postings_relevant}  \n"
-            f"- **Search Broadening Retries:** {rn.broaden_retries_used}"
-        )
-        if rn.clarifications_qa:
-            st.markdown("**Clarifying Q&A:**")
-            for qa in rn.clarifications_qa:
-                st.markdown(f"- Round {qa.get('round')}: {qa.get('questions')} → **{qa.get('answer')}**")
-        if rn.assumptions:
-            st.markdown("**Assumptions:**")
-            for note in rn.assumptions:
-                st.markdown(f"- {note}")
-        if rn.skipped_salary_notes:
-            st.markdown("**Salary Filtering Log:**")
-            for note in rn.skipped_salary_notes:
-                st.markdown(f"- {note}")
-        if rn.errors:
-            st.markdown("**Warnings / Errors:**")
-            for err in rn.errors:
-                st.markdown(f"- {err}")
+    # 9. Footer crediting Adzuna with a link
+    st.markdown(
+        '<div class="footer-credit">Data source: '
+        '<a href="https://www.adzuna.com/" target="_blank" rel="noopener noreferrer">Adzuna Jobs API</a>. '
+        'Metrics reflect active job-posting demand only.</div>',
+        unsafe_allow_html=True,
+    )
 
 
 def main() -> None:
     _init_session_state()
+    _inject_css()
 
-    st.title("🧭 Talent Market Scout")
-    st.markdown(
-        "Turn a hiring request into an evidence-backed market brief powered by **LangGraph** and **Adzuna Jobs API**."
-    )
-
-    with st.sidebar:
-        st.header("Hiring Request")
-        with st.form("request_form"):
-            role = st.text_input("Role *", placeholder="e.g. Data Analyst or Engineer")
-            location = st.text_input("Location *", placeholder="e.g. Bangalore or Texas")
-            seniority = st.text_input("Seniority (optional)", placeholder="e.g. Senior")
-            work_mode = st.selectbox("Work Mode (optional)", ["Any", "Remote", "Hybrid", "On-site"])
-            currency = st.text_input("Currency (optional)", placeholder="e.g. INR, USD")
-            user_id = st.text_input("Profile ID (memory)", value="default", help="Remembers currency & work mode across runs.")
-            review_plan = st.checkbox(
-                "Review search plan before fetching",
-                value=False,
-                help="Pause once after planning so you can approve or edit query titles.",
-            )
-            submitted = st.form_submit_button("Run Market Scout", type="primary", use_container_width=True)
-
-        if st.button("Reset Session", use_container_width=True):
-            st.session_state.thread_id = None
-            st.session_state.pending_interrupt = None
-            st.session_state.brief_result = None
-            st.session_state.run_error = None
+    # Header bar with "New search" button
+    head_left, head_right = st.columns([4, 1])
+    with head_left:
+        st.title("Talent Market Scout")
+        st.markdown(
+            '<div class="muted-text">Evidence-backed hiring market briefs from live job postings.</div>',
+            unsafe_allow_html=True,
+        )
+    with head_right:
+        st.write("")
+        if st.button("New search", use_container_width=True):
+            _reset_session()
             st.rerun()
 
-        with st.expander("Confidence Thresholds"):
-            st.markdown(
-                f"- **High:** >= {CONFIDENCE_HIGH_MIN} postings  \n"
-                f"- **Medium:** {CONFIDENCE_MEDIUM_MIN}–{CONFIDENCE_HIGH_MIN - 1} postings  \n"
-                f"- **Low:** < {CONFIDENCE_MEDIUM_MIN} postings  \n"
-                "- Downgraded 1 tier when evidence is mixed or truncated."
-            )
+    st.write("")
 
-    if submitted:
-        if not role.strip() or not location.strip():
-            st.error("Please enter both a **Role** and a **Location**.")
-        else:
-            with st.spinner("Assessing request and scouting Adzuna postings..."):
-                _run_graph_start(role, location, seniority, work_mode, currency, user_id, review_plan)
-
+    # Error state with plain-English message and "Try again"
     if st.session_state.run_error:
-        st.error(st.session_state.run_error)
+        with st.container(border=True):
+            st.error(st.session_state.run_error)
+            if st.session_state.last_request and st.button("Try again", type="primary"):
+                req = st.session_state.last_request
+                _start_run(
+                    req["role"],
+                    req["location"],
+                    req["seniority"],
+                    req["work_mode"],
+                    req["currency"],
+                )
+                st.rerun()
 
     if st.session_state.pending_interrupt is not None:
-        payload = st.session_state.pending_interrupt
-        if payload.get("type") == "plan_review":
-            plan = payload.get("search_plan") or {}
-            st.info("Search Plan Review — Approve or adjust queries before calling Adzuna")
-            with st.form("plan_review_form"):
-                titles_csv = st.text_input(
-                    "Title Variants (comma-separated, up to 3)",
-                    value=", ".join(plan.get("title_variants", [])),
-                )
-                edited_loc = st.text_input("Location", value=plan.get("location", ""))
-                edited_days = st.number_input(
-                    "Max Days Old",
-                    min_value=7,
-                    max_value=90,
-                    value=int(plan.get("max_days_old", 30)),
-                )
-                approve_clicked = st.form_submit_button(
-                    "Approve & Fetch Postings", type="primary", use_container_width=True
-                )
-
-            if approve_clicked:
-                with st.spinner("Fetching and analysing postings..."):
-                    _resume_graph(
-                        {
-                            "title_variants": [t.strip() for t in titles_csv.split(",") if t.strip()],
-                            "location": edited_loc.strip(),
-                            "max_days_old": int(edited_days),
-                        }
-                    )
-                    st.rerun()
-        else:
-            st.warning(f"Clarification Needed — Round {payload.get('round', 1)} of 2")
-            for idx, question in enumerate(payload.get("questions", []), start=1):
-                st.markdown(f"**{idx}.** {question}")
-
-            with st.form("clarify_form"):
-                answer = st.text_input(
-                    "Your answer",
-                    placeholder="Type your clarification (e.g. 'Backend Python Engineer in Austin')...",
-                )
-                col_a, col_b = st.columns([1, 1])
-                resume_clicked = col_a.form_submit_button("Submit & Resume", type="primary", use_container_width=True)
-                skip_clicked = col_b.form_submit_button("Skip / Use Defaults", use_container_width=True)
-
-            if resume_clicked:
-                with st.spinner("Resuming scout pipeline..."):
-                    _resume_graph(answer)
-                    st.rerun()
-            elif skip_clicked:
-                with st.spinner("Applying sensible defaults and resuming..."):
-                    _resume_graph("skip")
-                    st.rerun()
-
-    elif st.session_state.brief_result is not None:
-        _render_brief_view(st.session_state.brief_result)
-
+        _render_clarify_screen()
+    elif st.session_state.brief_state is not None:
+        _render_brief_screen()
     else:
-        st.markdown(
-            """
-            #### How it works
-            1. **Clear requests** (e.g., `Data Analyst`, `Bangalore`) go straight to Adzuna search and batch analysis.
-            2. **Ambiguous requests** (e.g., `Engineer`, `Texas`) pause here to ask 1–3 targeted questions, then resume on the same checkpointed thread.
-            3. **Deterministic math** computes every count, percentile, confidence tag, and hiring outlook directly from real Adzuna postings.
-            """
-        )
+        _render_request_screen()
 
 
 if __name__ == "__main__":

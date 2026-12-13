@@ -1,0 +1,100 @@
+/* Calm B2B analytics design system (8px grid, 10px radius, thin #E2E8F0 borders) */
+
+html, body, [class*="css"] {
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #0F172A;
+}
+
+.block-container {
+    padding-top: 24px;
+    padding-bottom: 32px;
+    max-width: 1120px;
+}
+
+/* Cards & containers */
+div[data-testid="stVerticalBlockBorderWrapper"] {
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+    box-shadow: none;
+}
+
+div[data-testid="stMetric"] {
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+    padding: 16px;
+}
+
+div[data-testid="stMetricLabel"] {
+    color: #64748B;
+    font-size: 13px;
+}
+
+div[data-testid="stMetricValue"] {
+    color: #0F172A;
+    font-size: 22px;
+    font-weight: 600;
+}
+
+/* Status pills (used only for meaning, always paired with text) */
+.status-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+    border: 1px solid transparent;
+}
+
+.status-green {
+    color: #15803D;
+    background-color: #F0FDF4;
+    border-color: #BBF7D0;
+}
+
+.status-amber {
+    color: #B45309;
+    background-color: #FFFBEB;
+    border-color: #FDE68A;
+}
+
+.status-grey {
+    color: #475569;
+    background-color: #F1F5F9;
+    border-color: #CBD5E1;
+}
+
+.status-red {
+    color: #B91C1C;
+    background-color: #FEF2F2;
+    border-color: #FECACA;
+}
+
+.muted-text {
+    color: #64748B;
+    font-size: 14px;
+}
+
+.brief-header-meta {
+    color: #64748B;
+    font-size: 14px;
+    margin-top: 4px;
+    margin-bottom: 12px;
+}
+
+.step-log-line {
+    font-size: 14px;
+    color: #0F172A;
+    padding: 4px 0;
+    border-bottom: 1px solid #F1F5F9;
+}
+
+.footer-credit {
+    color: #64748B;
+    font-size: 13px;
+    padding-top: 16px;
+    border-top: 1px solid #E2E8F0;
+    margin-top: 24px;
+}
