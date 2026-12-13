@@ -82,9 +82,10 @@ def render_markdown(brief: MarketBrief) -> str:
     )
 
     if pay.status == "ok" and pay.median is not None and pay.p25 is not None and pay.p75 is not None:
+        fmt = ",.2f" if pay.period == "hourly" else ",.0f"
         lines.append(
-            f"- Median: **{pay.currency} {pay.median:,.0f}** | "
-            f"Middle 50% (25th–75th): **{pay.currency} {pay.p25:,.0f} – {pay.p75:,.0f}**"
+            f"- Median ({pay.period}): **{pay.currency} {format(pay.median, fmt)}** | "
+            f"Middle 50% (25th–75th): **{pay.currency} {format(pay.p25, fmt)} – {format(pay.p75, fmt)}**"
         )
     else:
         lines.append("- Salary range: **Insufficient pay data** (< 5 disclosed non-predicted postings)")

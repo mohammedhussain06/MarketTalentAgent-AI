@@ -150,3 +150,26 @@ def test_number_grounding_guardrail_catches_invented_numbers():
     assert "999" in bad
     assert "88" in bad
     assert "250,000" in bad
+
+
+def test_hourly_dominant_profession_computes_hourly_median_and_skips_annual():
+    postings = [
+        make_posting("1", title="Registered Nurse", description="Pay $30/hr", salary_min=30, salary_max=30, currency="USD", country_code="us"),
+        make_posting("2", title="Registered Nurse", description="Pay $34/hr", salary_min=34, salary_max=34, currency="USD", country_code="us"),
+        make_posting("3", title="Registered Nurse", description="Pay $38/hr", salary_min=38, salary_max=38, currency="USD", country_code="us"),
+        make_posting("4", title="Registered Nurse", description="Pay $40/hr", salary_min=40, salary_max=40, currency="USD", country_code="us"),
+        make_posting("5", title="Registered Nurse", description="Pay $44/hr", salary_min=44, salary_max=44, currency="USD", country_code="us"),
+        make_posting("6", title="Registered Nurse", description="Annual role", salary_min=85_000, salary_max=85_000, currency="USD", country_code="us"),
+    ]
+    batch_results = [{"posting_id": str(i), "is_relevant": True, "extracted_skills": []} for i in range(1, 7)]
+
+    stats = analyze_market_stats(postings, batch_results, "us", "USD", broaden_count=0)
+    pay = stats["pay_summary"]
+    assert pay["status"] == "ok"
+    assert pay["period"] == "hourly"
+    assert pay["disclosed_count"] == 5
+    assert pay["median"] == 38.0
+    assert pay["p25"] == 34.0
+    assert pay["p75"] == 40.0
+    assert "per hour" in pay["recommended_band_text"]
+    assert any("period_annual" in note for note in stats["skipped_salary_notes"])

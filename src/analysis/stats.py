@@ -114,9 +114,18 @@ def classify_salary_period(
     return "unclear"
 
 
-def _format_currency_band(p25: float, p75: float, currency: str) -> str:
-    """Format a readable salary band in one currency without unstated conversion."""
-    return f"{currency} {round(p25):,.0f} - {round(p75):,.0f} per year"
+def _format_currency_band(p25: float, p75: float, currency: str, period: str = "annual") -> str:
+    """Format a readable salary band in one currency and one period without conversion."""
+    unit_map = {
+        "annual": "per year",
+        "monthly": "per month",
+        "daily": "per day",
+        "hourly": "per hour",
+    }
+    unit = unit_map.get(period, f"per {period}")
+    if period == "hourly":
+        return f"{currency} {p25:,.2f} - {p75:,.2f} {unit}"
+    return f"{currency} {round(p25):,.0f} - {round(p75):,.0f} {unit}"
 
 
 def compute_hiring_outlook(
@@ -269,19 +278,17 @@ def analyze_market_stats(
     top2_count = sum(emp["count"] for emp in top_employers[:2])
     top2_employer_share = (top2_count / relevant_count) if relevant_count else 0.0
 
-    # --- 3. Compensation (exclude salary_is_predicted, single currency & single period) ---
+    # --- 3. Compensation (exclude salary_is_predicted, single currency & single dominant period) ---
     target_currency = (
         requested_currency.strip().upper()
         if requested_currency
         else DEFAULT_CURRENCY_BY_COUNTRY.get(country_code.lower(), "USD")
     )
-    target_period = "annual"
 
     predicted_excluded_count = 0
     skipped_salary_notes: list[str] = []
     skipped_reasons: Counter[str] = Counter()
-    annual_midpoints: list[float] = []
-    pay_posting_ids: list[str] = []
+    candidates_by_period: dict[str, list[tuple[float, str]]] = defaultdict(list)
 
     for p in relevant_postings:
         sal_min = p.get("salary_min")
@@ -300,17 +307,36 @@ def analyze_market_stats(
 
         text = f"{p.get('title', '')} {p.get('description', '')}"
         period = classify_salary_period(sal_min, sal_max, posting_currency, text)
-        if period != target_period:
-            skipped_reasons[f"period_{period}"] += 1
+        if period == "unclear":
+            skipped_reasons["period_unclear"] += 1
             continue
 
         bounds = [float(v) for v in (sal_min, sal_max) if v is not None and float(v) > 0]
         if not bounds:
             continue
         midpoint = sum(bounds) / len(bounds)
-        annual_midpoints.append(midpoint)
-        if p.get("id"):
-            pay_posting_ids.append(str(p["id"]))
+        candidates_by_period[period].append((midpoint, str(p.get("id") or "")))
+
+    # Pick the single dominant clear period (tie-break: annual > monthly > hourly > daily)
+    period_priority = {"annual": 4, "monthly": 3, "hourly": 2, "daily": 1}
+    if candidates_by_period:
+        target_period = max(
+            candidates_by_period.keys(),
+            key=lambda per: (len(candidates_by_period[per]), period_priority.get(per, 0)),
+        )
+    else:
+        target_period = "annual"
+
+    period_midpoints: list[float] = []
+    pay_posting_ids: list[str] = []
+    for per, entries in candidates_by_period.items():
+        if per == target_period:
+            for midpoint, pid in entries:
+                period_midpoints.append(midpoint)
+                if pid:
+                    pay_posting_ids.append(pid)
+        else:
+            skipped_reasons[f"period_{per}"] += len(entries)
 
     if predicted_excluded_count:
         skipped_salary_notes.append(
@@ -321,16 +347,16 @@ def analyze_market_stats(
             f"Skipped {cnt} disclosed salary value(s) due to '{reason}' to keep {target_currency} {target_period} data clean."
         )
 
-    disclosed_count = len(annual_midpoints)
+    disclosed_count = len(period_midpoints)
     disclosure_share_pct = round(100.0 * disclosed_count / relevant_count, 1) if relevant_count else 0.0
 
     if disclosed_count >= MIN_DISCLOSED_SALARIES:
-        sorted_pay = sorted(annual_midpoints)
+        sorted_pay = sorted(period_midpoints)
         p25 = round(compute_percentile(sorted_pay, 25), 2)
         median = round(compute_percentile(sorted_pay, 50), 2)
         p75 = round(compute_percentile(sorted_pay, 75), 2)
         pay_status: Literal["ok", "insufficient_pay_data"] = "ok"
-        recommended_band_text = _format_currency_band(p25, p75, target_currency)
+        recommended_band_text = _format_currency_band(p25, p75, target_currency, target_period)
     else:
         p25 = None
         median = None

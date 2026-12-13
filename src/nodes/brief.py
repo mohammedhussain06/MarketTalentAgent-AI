@@ -116,10 +116,15 @@ def _build_fallback_prose(
         }
     else:
         pay_clause = (
-            f"Disclosed non-predicted annual pay spans {pay['currency']} {pay['p25']:,.0f} to "
-            f"{pay['p75']:,.0f} (median {pay['median']:,.0f}) across {pay['disclosed_count']} postings."
-            if pay["status"] == "ok"
-            else f"Disclosed non-predicted pay data was insufficient ({pay['disclosed_count']} of {relevant_n} postings)."
+            f"Disclosed non-predicted {pay['period']} pay spans {pay['currency']} {pay['p25']:,.2f} to "
+            f"{pay['p75']:,.2f} (median {pay['median']:,.2f}) across {pay['disclosed_count']} postings."
+            if pay["status"] == "ok" and pay["period"] == "hourly"
+            else (
+                f"Disclosed non-predicted {pay['period']} pay spans {pay['currency']} {pay['p25']:,.0f} to "
+                f"{pay['p75']:,.0f} (median {pay['median']:,.0f}) across {pay['disclosed_count']} postings."
+                if pay["status"] == "ok"
+                else f"Disclosed non-predicted pay data was insufficient ({pay['disclosed_count']} of {relevant_n} postings)."
+            )
         )
         summary = (
             f"Based on {relevant_n} relevant Adzuna postings for {role} in {location}, "

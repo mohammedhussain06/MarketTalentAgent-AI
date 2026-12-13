@@ -443,9 +443,13 @@ def _render_brief_screen() -> None:
         and pay.p25 is not None
         and pay.p75 is not None
     )
-    median_display = f"{pay.currency} {pay.median:,.0f}" if has_pay else "Insufficient pay data"
+    fmt = ",.2f" if pay.period == "hourly" else ",.0f"
+    unit_suffix = f" ({pay.period})" if has_pay and pay.period != "annual" else ""
+    median_display = f"{pay.currency} {format(pay.median, fmt)}{unit_suffix}" if has_pay else "Insufficient pay data"
     range_display = (
-        f"{pay.currency} {pay.p25:,.0f} – {pay.p75:,.0f}" if has_pay else "Insufficient pay data"
+        f"{pay.currency} {format(pay.p25, fmt)} – {format(pay.p75, fmt)}{unit_suffix}"
+        if has_pay
+        else "Insufficient pay data"
     )
 
     m1, m2, m3, m4 = st.columns(4)
