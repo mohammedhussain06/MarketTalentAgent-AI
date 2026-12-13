@@ -6,17 +6,17 @@ html, body, [class*="css"] {
 }
 
 .block-container {
-    padding-top: 24px;
-    padding-bottom: 32px;
+    padding: 24px 24px 32px;
     max-width: 1040px;
 }
 
-/* Cards, expanders, and buttons */
+/* Cards, expanders, and accessible touch-friendly buttons */
 div[data-testid="stVerticalBlockBorderWrapper"] {
     background-color: #FFFFFF;
     border: 1px solid #E2E8F0;
     border-radius: 10px;
     box-shadow: none;
+    overflow-wrap: anywhere;
 }
 
 div[data-testid="stExpander"] {
@@ -30,9 +30,10 @@ div[data-testid="stExpander"] {
 .stFormSubmitButton > button {
     border-radius: 10px;
     font-weight: 500;
+    min-height: 44px;
 }
 
-/* Metrics: wrap cleanly on narrow screens so pay ranges never clip */
+/* Metrics: wrap cleanly so pay ranges never clip */
 div[data-testid="stMetric"] {
     background-color: #FFFFFF;
     border: 1px solid #E2E8F0;
@@ -89,6 +90,10 @@ div[data-testid="stMetricValue"] {
     border-color: #FECACA;
 }
 
+.insight-meta {
+    text-align: right;
+}
+
 .muted-text {
     color: #64748B;
     font-size: 14px;
@@ -99,6 +104,7 @@ div[data-testid="stMetricValue"] {
     font-size: 14px;
     margin-top: 4px;
     margin-bottom: 12px;
+    line-height: 1.6;
 }
 
 .step-log-line {
@@ -118,4 +124,54 @@ div[data-testid="stMetricValue"] {
     padding-top: 16px;
     border-top: 1px solid #E2E8F0;
     margin-top: 24px;
+}
+
+/* Tablet responsiveness: wrap 4-col rows into clean 2x2 grids */
+@media (max-width: 900px) {
+    div[data-testid="stHorizontalBlock"] {
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] {
+        min-width: calc(50% - 8px);
+    }
+}
+
+/* Mobile responsiveness: full-width stack, comfortable tap/type sizing, zero overflow */
+@media (max-width: 640px) {
+    .block-container {
+        padding: 16px 12px 24px;
+    }
+
+    h1 {
+        font-size: 1.5rem !important;
+        line-height: 1.25 !important;
+    }
+
+    h3 {
+        font-size: 1.15rem !important;
+    }
+
+    h4 {
+        font-size: 1rem !important;
+    }
+
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] {
+        min-width: 100% !important;
+        width: 100% !important;
+    }
+
+    input, textarea, select {
+        font-size: 16px !important;
+    }
+
+    .insight-meta {
+        text-align: left;
+        margin-top: 4px;
+    }
+
+    div[data-testid="stMetric"] {
+        padding: 12px 14px;
+    }
 }

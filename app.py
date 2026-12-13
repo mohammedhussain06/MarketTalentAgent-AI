@@ -243,7 +243,7 @@ def _resume_run(answer: Any) -> None:
 
 def _render_request_screen() -> None:
     st.markdown("#### Quick examples")
-    ex_col1, ex_col2, _ = st.columns([1.4, 1.4, 3.2])
+    ex_col1, ex_col2, _ = st.columns([1.8, 1.6, 2.6])
     run_example: tuple[str, str] | None = None
     if ex_col1.button("Data Analyst, Bangalore", use_container_width=True):
         st.session_state.form_role = "Data Analyst"
@@ -469,7 +469,7 @@ def _render_brief_screen() -> None:
             top_left, top_right = st.columns([3, 1.4])
             top_left.markdown(f"**{ins.title}**")
             top_right.markdown(
-                f'<div style="text-align:right;">{badge} &nbsp; '
+                f'<div class="insight-meta">{badge} &nbsp; '
                 f'<span class="muted-text">{ins.supporting_postings_count} postings</span></div>',
                 unsafe_allow_html=True,
             )
@@ -574,7 +574,7 @@ def _render_brief_screen() -> None:
 
     # 8. Download buttons for JSON and Markdown
     st.markdown("#### Export")
-    dl1, dl2, _ = st.columns([1.2, 1.2, 3.6])
+    dl1, dl2, _ = st.columns([1.6, 1.8, 2.6])
     slug = f"{brief.role}_{brief.location}".lower().replace(" ", "-")
     dl1.download_button(
         "Download JSON",
@@ -605,7 +605,7 @@ def main() -> None:
     _inject_css()
 
     # Header bar with "New search" button
-    head_left, head_right = st.columns([4, 1], vertical_alignment="center")
+    head_left, head_right = st.columns([3.8, 1.2], vertical_alignment="center")
     with head_left:
         st.title("Talent Market Scout")
         st.markdown(
